@@ -146,21 +146,20 @@ def is_drm_protected(file_path):
 def convert_to_ogg(file_path):
 
     if file_path.suffix.lower() == ".ogg":
-        return file_path
+        return clean_audio_file_name(file_path)
 
     if is_drm_protected(file_path):
         raise RuntimeError(
             "Protected/DRM-encoded M4P file; FFmpeg cannot decode it"
         )
 
-    output_path = file_path.with_suffix(".ogg")
+    clean_stem = remove_track_number(file_path.stem)
+    output_path = file_path.with_name(clean_stem + ".ogg")
 
     if output_path.exists():
         return output_path
 
-    temporary_path = file_path.with_name(
-        file_path.stem + ".converting.ogg"
-    )
+    temporary_path = file_path.with_name(clean_stem + ".converting.ogg")
 
     if temporary_path.exists():
         temporary_path.unlink()
@@ -244,11 +243,36 @@ def escape_lua_string(value):
 def remove_track_number(title):
 
     return re.sub(
-        r"^\d{1,3}(?:-\d{1,3})?\s*(?:[-._]\s*|\s+)",
+        r"^\d{1,3}(?:\s*[-_.]\s*\d{1,3})?\s*(?:[-._]\s*|\s+)",
         "",
         title,
         count=1,
     )
+
+
+def clean_audio_file_name(file_path):
+
+    clean_stem = remove_track_number(file_path.stem)
+
+    if clean_stem == file_path.stem:
+        return file_path
+
+    target_path = file_path.with_name(clean_stem + file_path.suffix)
+
+    if target_path.exists():
+
+        if target_path != file_path:
+            print(
+                f"[SKIPPED] Cannot rename {file_path.name}; "
+                f"{target_path.name} already exists"
+            )
+
+        return file_path
+
+    file_path.rename(target_path)
+    print(f"[RENAMED] {file_path.name} -> {target_path.name}")
+
+    return target_path
 
 
 def wait_for_exit():
@@ -302,8 +326,23 @@ def scan_music():
 
         try:
 
+            original_relative_path = str(
+                audio_file.relative_to(MUSIC_FOLDER)
+            ).replace("\\", "\\\\")
+
             source_relative_path = str(
                 audio_file.relative_to(MUSIC_FOLDER)
+            ).replace("\\", "\\\\")
+
+            old_ogg_relative_path = str(
+                audio_file.with_suffix(".ogg").relative_to(MUSIC_FOLDER)
+            ).replace("\\", "\\\\")
+
+            cleaned_relative_path = str(
+                audio_file.with_name(
+                    remove_track_number(audio_file.stem)
+                    + ".ogg"
+                ).relative_to(MUSIC_FOLDER)
             ).replace("\\", "\\\\")
 
             # Convert non-OGG files before creating playlist entries.
@@ -331,6 +370,12 @@ def scan_music():
                 relative_music_path
             ) or existing_ids.get(
                 source_relative_path
+            ) or existing_ids.get(
+                original_relative_path
+            ) or existing_ids.get(
+                old_ogg_relative_path
+            ) or existing_ids.get(
+                cleaned_relative_path
             )
 
             if not song_id:

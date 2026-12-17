@@ -34,9 +34,9 @@ File extensions are matched case-insensitively. Leading track numbers are remove
 
 ### Audio conversion
 
-Non-OGG audio files are converted to `.ogg` with FFmpeg before they are added to the registry. Each converted file keeps the same folder and base file name.
+Non-OGG audio files are converted to `.ogg` with FFmpeg before they are added to the registry. Leading track numbers are removed from both existing and converted file names, and the converted file keeps the same folder.
 
-- Existing `.ogg` files are used without conversion.
+- Existing `.ogg` files are used without conversion; leading track numbers are removed from their file names.
 - Converted audio is encoded as Vorbis Ogg at quality level 5.
 - Original source files remain in the `Music` folder.
 - `.m4p` files protected by DRM are skipped because FFmpeg cannot decode them.
